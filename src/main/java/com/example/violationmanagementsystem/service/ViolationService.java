@@ -11,8 +11,7 @@ import com.example.violationmanagementsystem.enums.Outcome;
 import com.example.violationmanagementsystem.enums.SourceCode;
 import com.example.violationmanagementsystem.enums.StatusCode;
 import com.example.violationmanagementsystem.enums.UserRole;
-import com.example.violationmanagementsystem.exception.BadRequestException;
-import com.example.violationmanagementsystem.exception.ForbiddenException;
+import com.example.violationmanagementsystem.exception.*;
 import com.example.violationmanagementsystem.repo.*;
 import com.example.violationmanagementsystem.security.AppUserDetails;
 import jakarta.validation.constraints.Null;
@@ -21,6 +20,8 @@ import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -58,11 +59,11 @@ public class ViolationService {
     ViolationAssignmentHistoryRepo assignmentHistoryRepo;
 
     public ViolationImageResponse storeImage(MultipartFile image, AppUserDetails userDetails) throws IOException {
-        Source source = sourceRepo.findByCode(SourceCode.MANUAL.name()).orElseThrow(() -> new RuntimeException("error"));
+        Source source = getSource(SourceCode.MANUAL);
         String key = storageService.createStagingKey(source.getCode());
         boolean exists = this.storageService.exists(key);
         if (exists) {
-            throw new RuntimeException("image already exists");
+            throw new BadRequestException("image already exists");
         }
         // TODO: check if an object with this key already exists (storageService.exists(key)) before uploading
         String imageKey = this.storageService.upload(key, image, image.getSize(), image.getContentType());
@@ -77,34 +78,31 @@ public class ViolationService {
                 .filter(Region::isActive)
                 .orElseThrow(() -> new BadRequestException("region doesn't exist"));
         ViolationType violationType = violationTypeRepo.findById(request.violationTypeId())
-                .orElseThrow(() -> new BadRequestException("region doesn't exist"));
+                .filter(ViolationType::isActive)
+                .orElseThrow(() -> new BadRequestException("violation type doesn't exist or is inactive"));
         Status status = Status.from(StatusCode.NEW);
         // use code or change violation table fk to use code
         Source source = sourceRepo.findByCode(SourceCode.MANUAL.name())
-                .orElseThrow(() -> new RuntimeException("manual source doesnt exists"));
+                .orElseThrow(() -> new BadRequestException("manual source doesnt exists"));
 
         User user = getUser(userDetails);
 
         if (request.violationDate().after(new Date())) {
-            throw new RuntimeException("invalid Date");
+            throw new BadRequestException("invalid Date");
         }
 
         if (request.latitude() < 15.0 || request.latitude() > 33) {
-            throw new RuntimeException("latitude out of bounds");
+            throw new BadRequestException("latitude out of KSA bounds");
         }
         if (request.longitude() < 33.0 || request.longitude() > 57) {
-            throw new RuntimeException("longitude out of bounds");
+            throw new BadRequestException("longitude out of KSA bounds");
         }
 
-        if (!violationTypeRepo.findById(request.violationTypeId()).orElseThrow().isActive()) {
-            throw new RuntimeException("Inactive Violation");
-        }
+        String stagingKey = request.violationImageKey();
 
-        String imageKey = request.violationImageKey();
-
-        boolean exists = storageService.exists(imageKey);
+        boolean exists = storageService.exists(stagingKey);
         if (!exists) {
-            throw new RuntimeException("image doesn't exists");
+            throw new BadRequestException("image doesn't exists");
         }
 
         // String plateNumber,
@@ -130,7 +128,8 @@ public class ViolationService {
             violation.addNote(violationNote);
         }
 
-        String finalKey = storageService.promote(imageKey);
+        String finalKey = storageService.promote(stagingKey);
+        registerImageCleanup(stagingKey, finalKey);
         violation.setViolationImageKey(finalKey);
         ManualViolation saved = manualViolationRepo.save(violation);
 
@@ -139,7 +138,7 @@ public class ViolationService {
 
     private @NonNull User getUser(AppUserDetails userDetails) {
         User user = userRepo.findUserByUsername(userDetails.getUsername())
-                .orElseThrow(() -> new RuntimeException("user doesnt exists"));
+                .orElseThrow(() -> new UnauthorizedException("user doesnt exists"));
         return user;
     }
 
@@ -177,11 +176,10 @@ public class ViolationService {
         log.info("Currently Assigned Cases: {}", violations);
 
         // Get Violations unassigned cases
+        // Lock the next free row first (id only), then load it; the row stays locked until commit
         Optional<Violation> optionalViolation =
-                violationRepo.findFirstByCurrentAssignmentIsNullAndStatusIdOrderByUpdatedAtAsc(
-                        Status.from(StatusCode.NEW).getId());
-        // Optional<Violation> findFirstByCurrentAssignmentIsNullAndStatusIdOrderByViolationDateAsc(Long statusId);
-
+                violationRepo.lockNextClaimableId(Status.from(StatusCode.NEW).getId())
+                        .flatMap(violationRepo::findById);
         if (optionalViolation.isEmpty()) {
             log.info("No Unassigned Cases");
             return -1L;
@@ -220,55 +218,52 @@ public class ViolationService {
         return saved2Violation.getId();
     }
 
-    public GetViolationResponse getViolation(AppUserDetails userDetails, String violationId) {
+    public GetViolationResponse getViolation(AppUserDetails userDetails, Long violationId) {
         /**
          * NOTE: going with multiple queries for each case will make the result less
          * but going with one query will make the Exception more accurate
          * e.g. FORBIDDEN for violations existing but not `created by inspector` or `assigned to operator`
          */
-
-        Long vId = Long.valueOf(violationId);
-        User user = userRepo.findUserByUsername(userDetails.getUsername()).orElseThrow();
+        User user = getUser(userDetails);
         String userRole = user.getRole().getCode();
 
         if (userRole.equals(UserRole.INSPECTOR.name())) {
             log.info("getViolations - Inspector branch ");
             log.info("violation ID: {}", violationId);
-            log.info("VID: {}", vId);
             log.info("USERID: {}", userDetails.getId());
-            Violation violation = manualViolationRepo.findByIdAndInspectorId(vId, userDetails.getId());
-            if (violation == null) {
-                throw new BadRequestException("Violation not found");
-            }
+            Violation violation = manualViolationRepo.findByIdAndInspectorId(violationId, userDetails.getId()).orElseThrow(() -> new NotFoundException("Violation Not Found", ErrorCode.VIOLATION_NOT_FOUND));
             GetViolationResponse response = GetViolationResponse.from(violation);
             return response;
         }
         if (userRole.equals(UserRole.OPERATOR.name())) {
             log.info("getViolations - operator branch ");
-            Optional<Violation> violation = violationRepo.findByIdAndCurrentAssignmentOperatorId(vId, userDetails.getId());
-            if (violation.isEmpty()) {
-                throw new BadRequestException("Violation not found");
-            }
-            return GetViolationResponse.from(violation.get());
+            Violation violation = violationRepo.findByIdAndCurrentAssignmentOperatorId(violationId, userDetails.getId()).orElseThrow(() -> new NotFoundException("Violation Not Found", ErrorCode.VIOLATION_NOT_FOUND));
+            ;
+            return GetViolationResponse.from(violation);
         }
 
         log.info("getViolations - default branch ");
-        return GetViolationResponse.from(violationRepo.findById(vId).get());
+        Violation violation = violationRepo.findById(violationId)
+                .orElseThrow(() -> new NotFoundException("Violation Not Found", ErrorCode.VIOLATION_NOT_FOUND));
+        return GetViolationResponse.from(violation);
     }
 
-    public Violation getViolation(String violationId) {
-        Long vId = Long.valueOf(violationId);
-        return violationRepo.findById(vId).get();
+    public Violation getViolation(Long violationId) {
+        return violationRepo.findById(violationId).get();
 
     }
 
     @Transactional
-    public Null decideViolation(String id, AppUserDetails userDetails, boolean approved, DecideViolationRequest operatorNotes) {
+    public Null decideViolation(Long id, AppUserDetails userDetails, boolean approved, DecideViolationRequest operatorNotes) {
+        // Setting Data
         Violation violation = getViolation(id);
-        log.info("Violation: {}", violation);
         User user = getUser(userDetails);
         Role role = user.getRole();
         Instant instant = Instant.now();
+
+        log.info("Violation: {}", violation);
+
+        // Validations
 
         if (!UserRole.OPERATOR.name().equals(role.getCode())) {
             log.error("User Role: {}, Processing violation allowed only for: {}", role.getCode(), UserRole.OPERATOR.name());
@@ -277,9 +272,9 @@ public class ViolationService {
         ViolationAssignmentHistory history = violation.getCurrentAssignment();
         if (history == null) {
             if (violation.getStatus().getCode().equals(Status.from(StatusCode.ASSIGNED).getCode())) {
-                throw new ForbiddenException("violation isn't assigned to you");
+                throw new ConflictException("violation isn't assigned to you");
             } else {
-                throw new ForbiddenException("violation isn't available for processing");
+                throw new ConflictException("violation isn't available for processing");
             }
         }
 
@@ -297,9 +292,11 @@ public class ViolationService {
             throw new ForbiddenException("Violation Can't be processed");
         }
 
-        Status decision = statusRepo.findByCode(approved ? StatusCode.APPROVED.name() : StatusCode.REJECTED.name())
-                .orElseThrow(() -> new RuntimeException("new status not found status not found"));
+        Status decision = getStatus(approved ? StatusCode.APPROVED : StatusCode.REJECTED);
+
+        // updating
         violation.setStatus(decision);
+        violation.setDecidedAt(Date.from(instant));
 
         if (operatorNotes != null && operatorNotes.operatorNotes() != null) {
             ViolationNote violationNote = new ViolationNote();
@@ -328,4 +325,37 @@ public class ViolationService {
         assignmentHistoryRepo.save(history);
     }
 
+    private Source getSource(SourceCode sourceCode) {
+        return sourceRepo.findByCode(sourceCode.name()).
+                orElseThrow(() -> new InternalErrorException("error", ErrorCode.REFERENCE_DATA_MISSING));
+    }
+
+    private Status getStatus(StatusCode statusCode) {
+        return statusRepo.findByCode(statusCode.name())
+                .orElseThrow(() -> new InternalErrorException("new status not found status not found", ErrorCode.REFERENCE_DATA_MISSING));
+    }
+
+
+    private void registerImageCleanup(String stagingKey, String finalKey) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                switch (status) {
+                    case STATUS_COMMITTED -> deleteQuietly(stagingKey, "staging");
+                    case STATUS_ROLLED_BACK -> deleteQuietly(finalKey, "orphaned promoted");
+                    default -> log.warn("Transaction outcome unknown, keeping images {} and {}", stagingKey, finalKey);
+                }
+            }
+        });
+    }
+
+    private void deleteQuietly(String key, String what) {
+        try {
+            storageService.delete(key);
+            log.info("Deleted {} image {}", what, key);
+        } catch (Exception e) {
+            // the DB outcome is already final; a failed cleanup must not change the response
+            log.warn("Couldn't delete {} image {}", what, key, e);
+        }
+    }
 }

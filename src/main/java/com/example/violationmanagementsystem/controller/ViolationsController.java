@@ -73,7 +73,7 @@ public class ViolationsController {
     @ResponseStatus(HttpStatus.OK)
     public ResponseEntity<?> getViolation(
             @AuthenticationPrincipal AppUserDetails userDetails,
-            @PathVariable String id) {
+            @PathVariable Long id) {
         return ApiResponse.getSuccessResponse(violationService.getViolation(userDetails, id));
     }
 
@@ -82,7 +82,7 @@ public class ViolationsController {
     @PreAuthorize("hasRole('OPERATOR')")
     public ResponseEntity<?> acceptViolation(
             @AuthenticationPrincipal AppUserDetails userDetails,
-            @PathVariable String id) {
+            @PathVariable Long id) {
         return ApiResponse.getSuccessResponse(violationService.decideViolation(id, userDetails, true, null));
 
     }
@@ -93,7 +93,7 @@ public class ViolationsController {
     public ResponseEntity<?> rejectViolation(
             @AuthenticationPrincipal AppUserDetails userDetails,
             @RequestBody(required = false) DecideViolationRequest request,
-            @PathVariable String id) {
+            @PathVariable Long id) {
         return ApiResponse.getSuccessResponse(violationService.decideViolation(id, userDetails, false, request));
     }
 }

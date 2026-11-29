@@ -1,6 +1,7 @@
 package com.example.violationmanagementsystem.service;
 
 import com.example.violationmanagementsystem.config.StorageProperties;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -12,6 +13,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.UUID;
 
+@Slf4j
 @Service
 public class S3StorageService implements StorageService {
 
@@ -67,6 +69,7 @@ public class S3StorageService implements StorageService {
     @Override
     public String promote(String imageKey) {
         String finalKey = imageKey.replace("staging", "violations");
+        log.info("promoting Image: {} ...", imageKey);
         CopyObjectResponse response = s3Client.copyObject(CopyObjectRequest.builder()
                 .sourceBucket(storageProperties.bucket())
                 .sourceKey(imageKey)
@@ -75,7 +78,8 @@ public class S3StorageService implements StorageService {
                 .build()
         );
 
-        System.out.println(response);
+        log.info("Promoted Image!. Final image key: {}, Response: {}", finalKey, response);
+
         return finalKey;
     }
 
@@ -86,6 +90,13 @@ public class S3StorageService implements StorageService {
 
     @Override
     public boolean delete(String imageKey) {
-        return false;
+        DeleteObjectRequest request = DeleteObjectRequest.builder()
+                .bucket(storageProperties.bucket())
+                .key(imageKey)
+                .build();
+
+        DeleteObjectResponse response = s3Client.deleteObject(request);
+        log.info("Deleted Image. image key: {}, Response: {}", imageKey, response);
+        return true;
     }
 }

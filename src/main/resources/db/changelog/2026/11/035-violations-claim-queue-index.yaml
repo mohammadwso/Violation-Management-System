@@ -1,0 +1,26 @@
+databaseChangeLog:
+  - changeSet:
+      id: 035-violations-claim-queue-index
+      author: mohammadwso
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - indexExists:
+                tableName: violations
+                indexName: ix_violations_claim_queue
+      changes:
+        # Index for the claim query:
+        #   WHERE status_id = ? AND current_assignment_id IS NULL ORDER BY updated_at
+        # Without it SQL Server scans and U-locks every matching row before TOP 1,
+        # so READPAST makes a concurrent claimer skip all of them.
+        # Filtered on current_assignment_id IS NULL (literal in the query, so the optimizer can match it).
+        # Liquibase's createIndex has no WHERE option, so raw SQL is used.
+        - sql:
+            sql: >
+              CREATE INDEX ix_violations_claim_queue
+              ON violations (status_id, updated_at)
+              WHERE current_assignment_id IS NULL
+      rollback:
+        - dropIndex:
+            tableName: violations
+            indexName: ix_violations_claim_queue

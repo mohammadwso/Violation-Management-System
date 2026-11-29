@@ -4,9 +4,10 @@ import com.example.violationmanagementsystem.entity.ManualViolation;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface ManualViolationRepo extends JpaRepository<ManualViolation, Long> {
     List<ManualViolation> findByInspectorId(Long inspectorId);
 
-    ManualViolation findByIdAndInspectorId(Long id, Long inspectorId);
+    Optional<ManualViolation> findByIdAndInspectorId(Long id, Long inspectorId);
 }

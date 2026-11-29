@@ -67,3 +67,5 @@ databaseChangeLog:
       file: db/changelog/2026/11/033-remove-assigned-operator-violations.yaml
   - include:
       file: db/changelog/2026/11/034-unique-open-assignment-per-violation.yaml
+  - include:
+      file: db/changelog/2026/11/035-violations-claim-queue-index.yaml

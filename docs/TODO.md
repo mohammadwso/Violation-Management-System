@@ -5,6 +5,22 @@
 
 ## Next
 
+### Error handling (leftovers, see `docs/ERRORS.md`)
+- [ ] 🔴 `GlobalExceptionHandler.handleInternalError` / `handleUnAuthorized` take a `NotFoundException ex` parameter. Spring can't bind an `InternalErrorException` / `UnauthorizedException` to it, so the handler fails and the request ends as a default 500 (a 401 becomes a 500). Change the parameter types
+- [ ] Handlers hardcode the errorCode (`ErrorCode.NOT_FOUND`, `BAD_REQUEST`, …); use `ex.getErrorCode()` so `VIOLATION_NOT_FOUND` reaches the client. Better: one `@ExceptionHandler(AppException.class)` using `ex.getStatus()` + `ex.getErrorCode()` instead of one per class
+- [ ] Known 500s: return a generic "Internal error" `detail` to the client, keep the real message in the log
+- [ ] `getViolation(Long)` (used by accept / reject) still calls `findById(...).get()` → 500 on a missing id; use `orElseThrow(NotFoundException, VIOLATION_NOT_FOUND)`
+- [ ] `createViolation` still looks up the `MANUAL` source with `sourceRepo` + `BadRequestException`; use `getSource(SourceCode.MANUAL)`
+- [ ] `decideViolation`: "Violation Can't be processed" (wrong state) is `ForbiddenException`, should be `ConflictException` (409)
+- [ ] `storeImage`: staging key collision is `BadRequestException`, should be `ConflictException`; remove the outdated `// TODO: check if an object with this key already exists`
+- [ ] Better messages for `REFERENCE_DATA_MISSING`: `getSource` says `"error"`, `getStatus` says `"new status not found status not found"`; include which code is missing
+- [ ] `NotFoundException` default code is `ErrorCode.NOT_FOUND`; switch to `RESOURCE_NOT_FOUND` and delete `NOT_FOUND`
+- [ ] `ErrorCode`: remove the wrong `// Generic` comments on `VIOLATION_NOT_FOUND` and `REFERENCE_DATA_MISSING`
+- [ ] `ApiResponse` always returns 200: add a status parameter so `POST /violations` and `POST /violations/images` return 201; remove `@ResponseStatus(CREATED)` from `GET /violations`
+- [ ] Remove the `violationDate.after(new Date())` check (duplicates `@PastOrPresent` on the DTO)
+- [ ] Unused imports in exception classes (`ResponseStatus`, `ErrorResponse`)
+- [ ] ❓ `ErrorCode` as an enum (optionally holding its `HttpStatus`) so only known codes can be passed
+
 ### Infrastructure
 - [ ] ❓ Fix the AWS SDK dependency in `pom.xml`: `software.amazon.awssdk:bom` is in `groupId` (needs more explanation)
 - [ ] Add Kafka (KRaft, single broker) and `kafbat/kafka-ui` to `docker-compose.yml`

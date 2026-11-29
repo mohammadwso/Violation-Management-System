@@ -15,6 +15,17 @@
 
 Compiles, but claim and accept are broken at runtime.
 
+### Rule: what `current_assignment` points to
+
+`current_assignment` is the violation's **latest** assignment, not only an open one.
+
+- **Unassigned** (`NEW`): pointer is `NULL`.
+- **Claimed** (`ASSIGNED`): pointer → open history row (`ended_at IS NULL`, `outcome IS NULL`).
+- **Released** (back to `NEW`): history row ends with `RELEASED`, pointer is set to `NULL`.
+- **Decided** (`APPROVED` / `REJECTED`): pointer **stays** on the history row, which ends with `outcome = DECIDED`. Don't null it.
+
+So "pointer is set" doesn't mean "still open". Use the violation status (or `ended_at`) to tell whether an assignment is open.
+
 ### P0: claim / accept don't work
 
 - [x] Unassigned lookup uses `findByCurrentAssignmentOperatorId(null)`: the inner join through `currentAssignment` drops violations with no assignment, so it always returns "No Unassigned Cases". Use `findFirstByCurrentAssignmentIsNullAndStatusIdOrderByViolationDateAsc(NEW)`
@@ -26,7 +37,9 @@ Compiles, but claim and accept are broken at runtime.
 
 - [x] `GetViolationResponse.assignedOperatorId` returns the history row id (`getCurrentAssignment().getId()`), should be `getCurrentAssignment().getOperator().getId()`
 - [x] Releasing old violations in `assignViolations` closes history and nulls the pointer but leaves status `ASSIGNED`; set it back to `NEW` or they are never picked up again
-- [x] `acceptViolation` doesn't null `current_assignment_id` after `DECIDED`, doesn't set `decidedAt`, and isn't `@Transactional`
+- [x] `acceptViolation` isn't `@Transactional`
+- [x] `decideViolation` doesn't set `decidedAt` (the pointer is meant to stay after `DECIDED`, see the rule above)
+- [ ] Operator `GET /violations` (`findByCurrentAssignmentOperatorId`) has no status filter, so it also returns violations the operator already decided. Decide whether that's intended or filter by `ASSIGNED`
 - [x] `Status.from` has no `EXPIRED` case → id `null` → NOT NULL violation on `status_id`
 - [x] Ending an assignment (history row + pointer + status) is done differently in each caller; move it into one helper, e.g. `endCurrentAssignment(violation, outcome, newStatus, now)` used by release / accept / reject
 

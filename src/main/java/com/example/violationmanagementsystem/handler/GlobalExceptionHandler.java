@@ -1,10 +1,7 @@
 package com.example.violationmanagementsystem.handler;
 
 import com.example.violationmanagementsystem.dto.response.ErrorResponse;
-import com.example.violationmanagementsystem.exception.BadRequestException;
-import com.example.violationmanagementsystem.exception.ConflictException;
-import com.example.violationmanagementsystem.exception.ErrorCode;
-import com.example.violationmanagementsystem.exception.ForbiddenException;
+import com.example.violationmanagementsystem.exception.*;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
@@ -13,6 +10,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
@@ -35,12 +33,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         Map<String, String> errors = new LinkedHashMap<>();
         ex.getBindingResult().getFieldErrors()
                 .forEach(fe -> errors.putIfAbsent(fe.getField(), fe.getDefaultMessage()));
+        HttpServletRequest servletRequest = ((ServletWebRequest) request).getRequest();
 
         ProblemDetail problemDetail = buildProblemDetail(
                 HttpStatus.BAD_REQUEST,
                 ex.getMessage(),
                 ErrorCode.VALIDATION_FAILED,
-                (HttpServletRequest) request,
+                servletRequest,
                 errors
         );
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problemDetail);
@@ -73,6 +72,46 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ForbiddenException.class)
     public ResponseEntity<ProblemDetail> handleForbidden(ForbiddenException ex, HttpServletRequest req) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(buildProblemDetail(HttpStatus.FORBIDDEN, ex.getMessage(), ErrorCode.FORBIDDEN, req, null));
+    }
+
+    @ExceptionHandler(NotFoundException.class)
+    public ResponseEntity<ProblemDetail> handleNotFound(NotFoundException ex, HttpServletRequest request) {
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(
+                        buildProblemDetail(
+                                HttpStatus.NOT_FOUND,
+                                ex.getMessage(),
+                                ErrorCode.NOT_FOUND,
+                                request, null
+                        )
+                );
+    }
+    @ExceptionHandler(InternalErrorException.class)
+    public ResponseEntity<ProblemDetail> handleInternalError(NotFoundException ex, HttpServletRequest request) {
+        return ResponseEntity
+                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(
+                        buildProblemDetail(
+                                HttpStatus.INTERNAL_SERVER_ERROR,
+                                ex.getMessage(),
+                                ex.getErrorCode(),
+                                request, null
+                        )
+                );
+    }
+    @ExceptionHandler(UnauthorizedException.class)
+    public ResponseEntity<ProblemDetail> handleUnAuthorized(NotFoundException ex, HttpServletRequest request) {
+        return ResponseEntity
+                .status(HttpStatus.UNAUTHORIZED)
+                .body(
+                        buildProblemDetail(
+                                HttpStatus.UNAUTHORIZED,
+                                ex.getMessage(),
+                                ex.getErrorCode(),
+                                request, null
+                        )
+                );
     }
 
     private ProblemDetail buildProblemDetail(HttpStatus status, String message, String errorCode,

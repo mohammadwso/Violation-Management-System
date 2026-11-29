@@ -4,6 +4,8 @@ import com.example.violationmanagementsystem.entity.Status;
 import com.example.violationmanagementsystem.entity.Violation;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -22,7 +24,7 @@ public interface ViolationRepo extends JpaRepository<Violation, Long> {
 //    @EntityGraph(attributePaths = {"violationNotes", "violationNotes.user", "violationNotes.user.role"})
 //    Optional<Violation> findByIdAndAssignedOperatorId(Long id, Long assignedOperatorId);
 
-//    @EntityGraph(attributePaths = {"violationNotes", "violationNotes.user", "violationNotes.user.role"})
+    //    @EntityGraph(attributePaths = {"violationNotes", "violationNotes.user", "violationNotes.user.role"})
 //    List<Violation> findByAssignedOperatorIdAndStatusId(Long id, Long StatusId);
     @EntityGraph(attributePaths = {"violationNotes", "violationNotes.user", "violationNotes.user.role"})
     List<Violation> findByCurrentAssignmentOperatorIdAndStatusId(Long id, Long StatusId);
@@ -32,7 +34,19 @@ public interface ViolationRepo extends JpaRepository<Violation, Long> {
 
     @EntityGraph(attributePaths = {"violationNotes", "violationNotes.user", "violationNotes.user.role"})
     Optional<Violation> findByIdAndCurrentAssignmentOperatorId(Long id, Long assignedOperatorId);
-    @EntityGraph(attributePaths = {"violationNotes", "violationNotes.user", "violationNotes.user.role"})
-    Optional<Violation> findFirstByCurrentAssignmentIsNullAndStatusIdOrderByUpdatedAtAsc(Long statusId);
+
+    /**
+     * Picks and locks the next claimable violation, skipping rows other claimers hold.
+     * Native and id-only on purpose: with JOINED inheritance a JPA lock puts READPAST on
+     * violations_manual too, which can drop the subclass row and break entity loading.
+     * Must run inside a transaction; load the entity with findById afterwards.
+     * Uses ix_violations_claim_queue (changelog 035) so only one row is locked.
+     */
+    @Query(value = """
+            SELECT TOP 1 id FROM violations WITH (UPDLOCK, ROWLOCK, READPAST)
+            WHERE current_assignment_id IS NULL AND status_id = :statusId
+            ORDER BY updated_at
+            """, nativeQuery = true)
+    Optional<Long> lockNextClaimableId(@Param("statusId") Long statusId);
 
 }
