@@ -104,7 +104,10 @@ public class ViolationService {
         if (!exists) {
             throw new BadRequestException("image doesn't exists");
         }
-
+        if (!storageService.isStagingKey(stagingKey) || !storageService.isSameSourceKey(stagingKey, SourceCode.MANUAL)) {
+            throw new BadRequestException("invalid image!");
+        }
+        
         // String plateNumber,
         // String violatorId,
 

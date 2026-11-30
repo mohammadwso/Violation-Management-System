@@ -1,5 +1,6 @@
 package com.example.violationmanagementsystem.service;
 
+import com.example.violationmanagementsystem.enums.SourceCode;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -24,5 +25,9 @@ public interface StorageService {
     public InputStream download(String imageKey);
 
     public boolean delete(String imageKey);
+
+    public boolean isStagingKey(String imageKey);
+
+    public boolean isSameSourceKey(String imageKey, SourceCode sourceCode);
 
 }

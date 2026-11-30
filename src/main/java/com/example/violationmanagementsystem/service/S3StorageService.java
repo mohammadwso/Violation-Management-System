@@ -1,6 +1,7 @@
 package com.example.violationmanagementsystem.service;
 
 import com.example.violationmanagementsystem.config.StorageProperties;
+import com.example.violationmanagementsystem.enums.SourceCode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -99,4 +100,16 @@ public class S3StorageService implements StorageService {
         log.info("Deleted Image. image key: {}, Response: {}", imageKey, response);
         return true;
     }
+
+    @Override
+    public boolean isStagingKey(String imageKey) {
+        return imageKey.startsWith(storageProperties.stagingKey() + '/');
+    }
+
+    @Override
+    public boolean isSameSourceKey(String imageKey, SourceCode sourceCode) {
+        return imageKey.startsWith(storageProperties.stagingKey() + '/' + sourceCode.name().toLowerCase() + '/');
+    }
+
+
 }

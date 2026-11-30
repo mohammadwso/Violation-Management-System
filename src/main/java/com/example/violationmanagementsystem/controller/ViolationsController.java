@@ -8,8 +8,10 @@ import com.example.violationmanagementsystem.dto.response.CreateViolationRespons
 import com.example.violationmanagementsystem.dto.response.GetViolationResponse;
 import com.example.violationmanagementsystem.dto.response.ViolationImageResponse;
 import com.example.violationmanagementsystem.enums.ResponseStatusCode;
+import com.example.violationmanagementsystem.enums.UserRole;
 import com.example.violationmanagementsystem.exception.BadRequestException;
 import com.example.violationmanagementsystem.security.AppUserDetails;
+import com.example.violationmanagementsystem.security.Roles;
 import com.example.violationmanagementsystem.service.ViolationService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +35,7 @@ public class ViolationsController {
 
     @PostMapping("/images")
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole(" + Roles.INSPECTOR + ")")
     public ResponseEntity<?> uploadViolationImage(
             @Valid @ModelAttribute ViolationImageRequest request,
             @AuthenticationPrincipal AppUserDetails userDetails
@@ -42,6 +45,7 @@ public class ViolationsController {
 
     @PostMapping("")
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole(" + Roles.INSPECTOR + ")")
     public ResponseEntity<?> createViolation(
             @Valid @RequestBody CreateViolationRequest request,
             @AuthenticationPrincipal AppUserDetails userDetails
@@ -55,15 +59,11 @@ public class ViolationsController {
     public ResponseEntity<?> getViolations(@AuthenticationPrincipal AppUserDetails userDetails) {
         return ApiResponse.getSuccessResponse(violationService.getViolations(userDetails));
 
-
-//        List<GetViolationResponse> responses = violationService.getViolations(userDetails);
-//        System.out.println(responses);
-//        return responses;
     }
 
     @PostMapping("/claim")
     @ResponseStatus(HttpStatus.OK)
-    @PreAuthorize("hasRole('OPERATOR')")
+    @PreAuthorize("hasRole(" + Roles.OPERATOR + ")")
     public ResponseEntity<?> claimViolations(
             @AuthenticationPrincipal AppUserDetails userDetails) {
         return ApiResponse.getSuccessResponse(violationService.claimViolations(userDetails));
@@ -79,7 +79,7 @@ public class ViolationsController {
 
     @PostMapping("/{id}/accept")
     @ResponseStatus(HttpStatus.OK)
-    @PreAuthorize("hasRole('OPERATOR')")
+    @PreAuthorize("hasRole(" + Roles.OPERATOR + ")")
     public ResponseEntity<?> acceptViolation(
             @AuthenticationPrincipal AppUserDetails userDetails,
             @PathVariable Long id) {
@@ -89,7 +89,7 @@ public class ViolationsController {
 
     @PostMapping("/{id}/reject")
     @ResponseStatus(HttpStatus.OK)
-    @PreAuthorize("hasRole('OPERATOR')")
+    @PreAuthorize("hasRole(" + Roles.OPERATOR + ")")
     public ResponseEntity<?> rejectViolation(
             @AuthenticationPrincipal AppUserDetails userDetails,
             @RequestBody(required = false) DecideViolationRequest request,
