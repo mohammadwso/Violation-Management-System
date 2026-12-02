@@ -107,7 +107,7 @@ public class ViolationService {
         if (!storageService.isStagingKey(stagingKey) || !storageService.isSameSourceKey(stagingKey, SourceCode.MANUAL)) {
             throw new BadRequestException("invalid image!");
         }
-        
+
         // String plateNumber,
         // String violatorId,
 
@@ -252,7 +252,7 @@ public class ViolationService {
     }
 
     public Violation getViolation(Long violationId) {
-        return violationRepo.findById(violationId).get();
+        return violationRepo.findById(violationId).orElseThrow(() -> new NotFoundException("Violation Not Found!", ErrorCode.VIOLATION_NOT_FOUND));
 
     }
 
@@ -361,4 +361,61 @@ public class ViolationService {
             log.warn("Couldn't delete {} image {}", what, key, e);
         }
     }
+
+    @Transactional
+    public void releaseAssignedViolations() {
+        Instant currentInstant = Instant.now();
+        Instant cutOff = currentInstant.minusSeconds(6 * 60 * 60);
+
+        List<Violation> violationList = violationRepo
+                .findByStatusIdAndAssignedAtBefore(
+                        Status.from(StatusCode.ASSIGNED).getId(),
+                        cutOff
+                );
+        log.info("Releasing Violation List Length: {}", String.valueOf(violationList.size()));
+
+        violationList.forEach(
+                violation -> {
+                    releaseViolationAssignment(violation, currentInstant, Outcome.EXPIRED.name());
+                }
+        );
+    }
+
+    private void releaseViolationAssignment(Violation violation, Instant instant, String outcome) {
+        ViolationAssignmentHistory history = violation.getCurrentAssignment();
+        history.setEndedAt(instant);
+        history.setOutcome(outcome);
+        violation.setStatus(Status.from(StatusCode.NEW));
+        violation.setCurrentAssignment(null);
+        violationRepo.save(violation);
+        assignmentHistoryRepo.save(history);
+    }
+
+    @Transactional
+    public void releaseExpiredViolations() {
+        Instant currentInstant = Instant.now();
+        Date cutOff = Date.from(currentInstant.minusSeconds(10 * 24 * 60 * 60));
+
+        List<Violation> violationList = violationRepo
+                .findByStatusIdInAndDecidedAtIsNullAndCreatedAtBefore(
+                        List.of(Status.from(StatusCode.NEW).getId(), Status.from(StatusCode.ASSIGNED).getId()),
+                        cutOff
+                );
+        log.info("Expired Violation List Length: {}", String.valueOf(violationList.size()));
+        violationList.forEach(
+                violation -> {
+                    expireViolation(violation, currentInstant);
+                }
+        );
+    }
+
+    private void expireViolation(Violation violation, Instant instant) {
+        if (violation.getCurrentAssignment() != null) {
+            releaseViolationAssignment(violation, instant, Outcome.EXPIRED.name());
+        }
+        violation.setDecidedAt(Date.from(instant));
+        violation.setStatus(Status.from(StatusCode.EXPIRED));
+        violationRepo.save(violation);
+    }
+
 }

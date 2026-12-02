@@ -88,7 +88,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 );
     }
     @ExceptionHandler(InternalErrorException.class)
-    public ResponseEntity<ProblemDetail> handleInternalError(NotFoundException ex, HttpServletRequest request) {
+    public ResponseEntity<ProblemDetail> handleInternalError(InternalErrorException ex, HttpServletRequest request) {
         return ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(
@@ -101,7 +101,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 );
     }
     @ExceptionHandler(UnauthorizedException.class)
-    public ResponseEntity<ProblemDetail> handleUnAuthorized(NotFoundException ex, HttpServletRequest request) {
+    public ResponseEntity<ProblemDetail> handleUnAuthorized(UnauthorizedException ex, HttpServletRequest request) {
         return ResponseEntity
                 .status(HttpStatus.UNAUTHORIZED)
                 .body(

@@ -1,6 +1,5 @@
 package com.example.violationmanagementsystem.repo;
 
-import com.example.violationmanagementsystem.entity.Status;
 import com.example.violationmanagementsystem.entity.Violation;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -8,6 +7,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
+import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 
@@ -48,5 +49,18 @@ public interface ViolationRepo extends JpaRepository<Violation, Long> {
             ORDER BY updated_at
             """, nativeQuery = true)
     Optional<Long> lockNextClaimableId(@Param("statusId") Long statusId);
+
+    @Query("""
+            SELECT v FROM Violation v
+            JOIN FETCH v.currentAssignment ca
+            WHERE v.status.id = :statusId
+              AND ca.violation = v
+              AND ca.assignedAt < :assignedAt
+            """)
+    List<Violation> findByStatusIdAndAssignedAtBefore(@Param("statusId") Long statusId,
+                                                      @Param("assignedAt") Instant assignedAt);
+
+    @EntityGraph(attributePaths = "currentAssignment")
+    List<Violation> findByStatusIdInAndDecidedAtIsNullAndCreatedAtBefore(List<Long> statusIds, Date createdAt);
 
 }

@@ -35,7 +35,7 @@ public class ViolationsController {
 
     @PostMapping("/images")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasRole(" + Roles.INSPECTOR + ")")
+    @PreAuthorize("hasRole('" + Roles.INSPECTOR + "')")
     public ResponseEntity<?> uploadViolationImage(
             @Valid @ModelAttribute ViolationImageRequest request,
             @AuthenticationPrincipal AppUserDetails userDetails
@@ -45,7 +45,7 @@ public class ViolationsController {
 
     @PostMapping("")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasRole(" + Roles.INSPECTOR + ")")
+    @PreAuthorize("hasRole('" + Roles.INSPECTOR + "')")
     public ResponseEntity<?> createViolation(
             @Valid @RequestBody CreateViolationRequest request,
             @AuthenticationPrincipal AppUserDetails userDetails
@@ -63,7 +63,7 @@ public class ViolationsController {
 
     @PostMapping("/claim")
     @ResponseStatus(HttpStatus.OK)
-    @PreAuthorize("hasRole(" + Roles.OPERATOR + ")")
+    @PreAuthorize("hasRole('" + Roles.OPERATOR + "')")
     public ResponseEntity<?> claimViolations(
             @AuthenticationPrincipal AppUserDetails userDetails) {
         return ApiResponse.getSuccessResponse(violationService.claimViolations(userDetails));
@@ -79,7 +79,7 @@ public class ViolationsController {
 
     @PostMapping("/{id}/accept")
     @ResponseStatus(HttpStatus.OK)
-    @PreAuthorize("hasRole(" + Roles.OPERATOR + ")")
+    @PreAuthorize("hasRole('" + Roles.OPERATOR + "')")
     public ResponseEntity<?> acceptViolation(
             @AuthenticationPrincipal AppUserDetails userDetails,
             @PathVariable Long id) {
@@ -89,7 +89,7 @@ public class ViolationsController {
 
     @PostMapping("/{id}/reject")
     @ResponseStatus(HttpStatus.OK)
-    @PreAuthorize("hasRole(" + Roles.OPERATOR + ")")
+    @PreAuthorize("hasRole('" + Roles.OPERATOR + "')")
     public ResponseEntity<?> rejectViolation(
             @AuthenticationPrincipal AppUserDetails userDetails,
             @RequestBody(required = false) DecideViolationRequest request,
