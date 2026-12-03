@@ -1,15 +1,15 @@
 # Bugs
 
-- [ ] Operator assignment race: two operators can claim the same violation (`ViolationService.assignViolations`), needs locking or a conditional update
-- [ ] GET /violations assigns violations as a side effect, move to `POST /violations/claim`
-- [ ] `GetViolationResponse` has no `id`
+- [x] Operator assignment race: two operators can claim the same violation (`ViolationService.assignViolations`), needs locking or a conditional update
+- [x] GET /violations assigns violations as a side effect, move to `POST /violations/claim`
+- [x] `GetViolationResponse` has no `id`
 - [ ] NPE in `GetViolationResponse.from` when a manual violation has no inspector
 - [ ] `POST /violations` returns 200 instead of 201 (`ApiResponse` always uses `HttpStatus.OK`, which overrides `@ResponseStatus`)
 - [ ] Image keys scoped by source code, not source id
 - [ ] `getViolations` fallback returns `findAll()` for any unknown role, no paging
-- [ ] `assignViolations` loads all unassigned rows, ignores status, queries twice
+- [x] `assignViolations` loads all unassigned rows, ignores status, queries twice
 - [ ] `@Data` on entities: `toString` loads lazy relations; `ManualViolation` equals ignores the parent class
-- [ ] `createViolation`: wrong "region doesn't exist" message for violation type, duplicate type lookup, `RuntimeException` → 500 instead of 400
+- [x] `createViolation`: wrong "region doesn't exist" message for violation type, duplicate type lookup, `RuntimeException` → 500 instead of 400
 
 ## Current assignment refactor (changelogs 030–034)
 
@@ -49,5 +49,5 @@ So "pointer is set" doesn't mean "still open". Use the violation status (or `end
 - [ ] Dead `if (violation.getCurrentAssignment() != null)` block in claim (an unassigned violation has no current assignment)
 - [ ] Concurrent claim hits `ux_vah_one_open_per_violation` → `DataIntegrityViolationException` → 500; catch it and return a clear message
 - [ ] `addNewAssignmentHistory` has an unused `statusCode` param; `getById` is deprecated (use `getReferenceById`)
-- [ ] `throw new RuntimeException("some error")` when there is no current assignment; use a proper exception
+- [x] `throw new RuntimeException("some error")` when there is no current assignment; use a proper exception
 - [ ] Leftover commented-out code, unused `Status` import in `ViolationRepo`, duplicate "Currently Assigned Cases" log line

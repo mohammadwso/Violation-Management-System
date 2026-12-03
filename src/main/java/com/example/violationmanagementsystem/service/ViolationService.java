@@ -25,6 +25,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.net.ConnectException;
 import java.time.Instant;
 import java.util.*;
 
@@ -63,9 +64,8 @@ public class ViolationService {
         String key = storageService.createStagingKey(source.getCode());
         boolean exists = this.storageService.exists(key);
         if (exists) {
-            throw new BadRequestException("image already exists");
+            throw new ConflictException("image already exists");
         }
-        // TODO: check if an object with this key already exists (storageService.exists(key)) before uploading
         String imageKey = this.storageService.upload(key, image, image.getSize(), image.getContentType());
         return new ViolationImageResponse(true, imageKey);
     }
@@ -83,13 +83,9 @@ public class ViolationService {
         Status status = Status.from(StatusCode.NEW);
         // use code or change violation table fk to use code
         Source source = sourceRepo.findByCode(SourceCode.MANUAL.name())
-                .orElseThrow(() -> new BadRequestException("manual source doesnt exists"));
+                .orElseThrow(() -> new InternalErrorException("manual source doesnt exists"));
 
         User user = getUser(userDetails);
-
-        if (request.violationDate().after(new Date())) {
-            throw new BadRequestException("invalid Date");
-        }
 
         if (request.latitude() < 15.0 || request.latitude() > 33) {
             throw new BadRequestException("latitude out of KSA bounds");
@@ -292,7 +288,7 @@ public class ViolationService {
             throw new ForbiddenException("This violation is not assigned to you");
         }
         if (!StatusCode.ASSIGNED.name().equals(violation.getStatus().getCode())) {
-            throw new ForbiddenException("Violation Can't be processed");
+            throw new ConflictException("Violation isn't available for processing");
         }
 
         Status decision = getStatus(approved ? StatusCode.APPROVED : StatusCode.REJECTED);

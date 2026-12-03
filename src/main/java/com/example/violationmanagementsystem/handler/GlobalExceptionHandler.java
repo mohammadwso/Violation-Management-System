@@ -82,7 +82,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                         buildProblemDetail(
                                 HttpStatus.NOT_FOUND,
                                 ex.getMessage(),
-                                ErrorCode.NOT_FOUND,
+                                ex.getErrorCode(),
                                 request, null
                         )
                 );
