@@ -1,0 +1,36 @@
+databaseChangeLog:
+  - changeSet:
+      id: 036-add-violations-version-column
+      author: mohammadwso
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: violations
+                columnName: version
+      changes:
+        # Optimistic locking counter for JPA @Version on Violation.
+        # Hibernate adds "AND version = ?" to every UPDATE and bumps the value;
+        # if another transaction changed the row first, 0 rows match and the update fails
+        # instead of silently overwriting (e.g. the 6-hour release job vs an operator's decision).
+        # Existing rows start at 0 through the default.
+        - addColumn:
+            tableName: violations
+            columns:
+              - column:
+                  name: version
+                  type: BIGINT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+      rollback:
+        - sql:
+            sql: >
+              DECLARE @df sysname = (
+                SELECT dc.name FROM sys.default_constraints dc
+                JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+                WHERE dc.parent_object_id = OBJECT_ID('violations') AND c.name = 'version');
+              IF @df IS NOT NULL EXEC('ALTER TABLE violations DROP CONSTRAINT ' + @df)
+        - dropColumn:
+            tableName: violations
+            columnName: version

@@ -1,6 +1,8 @@
 package com.example.violationmanagementsystem.repo;
 
 import com.example.violationmanagementsystem.entity.Violation;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -18,6 +20,17 @@ public interface ViolationRepo extends JpaRepository<Violation, Long> {
     @Override
     @EntityGraph(attributePaths = {"violationNotes", "violationNotes.user", "violationNotes.user.role"})
     Optional<Violation> findById(Long id);
+
+
+    @EntityGraph(attributePaths = {"currentAssignment", "violationType"})
+    Page<Violation> findAll(Pageable pageable);
+
+    @EntityGraph(attributePaths = {
+            "violationType",
+            "currentAssignment", "currentAssignment.operator",
+            "violationNotes", "violationNotes.user"
+    })
+    Optional<Violation> findWithDetailsById(Long id);
 
 //    @EntityGraph(attributePaths = {"violationNotes", "violationNotes.user", "violationNotes.user.role"})
 //    List<Violation> findByAssignedOperatorId(Long id);
@@ -62,5 +75,12 @@ public interface ViolationRepo extends JpaRepository<Violation, Long> {
 
     @EntityGraph(attributePaths = "currentAssignment")
     List<Violation> findByStatusIdInAndDecidedAtIsNullAndCreatedAtBefore(List<Long> statusIds, Date createdAt);
+
+    @Query("""
+        SELECT v from Violation v
+        JOIN FETCH v.currentAssignment ca
+        where ca.operator.id = :userId
+        """)
+    Page<Violation> findByOperatorId(Long userId, Pageable pageable);
 
 }

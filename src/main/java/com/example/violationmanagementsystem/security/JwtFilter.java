@@ -6,25 +6,24 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.ApplicationContext;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 
+/**
+ * Authenticates each request from the JWT alone, with no database lookup.
+ * Trade-off: a disabled/locked user or a role change only takes effect when the token expires.
+ * The password, enabled and locked checks happen once, at login (AppUserDetailsService).
+ */
 @Component
 public class JwtFilter extends OncePerRequestFilter {
 
     @Autowired
     private JWTService jwtService;
-
-    @Autowired
-    ApplicationContext context;
 
     @Override
     protected void doFilterInternal(
@@ -33,39 +32,28 @@ public class JwtFilter extends OncePerRequestFilter {
             FilterChain filterChain
     ) throws ServletException, IOException {
         String authHeader = request.getHeader("Authorization");
-        String token = null;
-        Long userId = null;
-        try {
-            if (authHeader != null && authHeader.startsWith("Bearer ")) {
 
+        if (authHeader != null
+                && authHeader.startsWith("Bearer ")
+                && SecurityContextHolder.getContext().getAuthentication() == null) {
+            try {
+                AuthUser authUser = jwtService.parseAuthUser(authHeader.substring(7));
 
-                token = authHeader.substring(7);
-                userId = jwtService.extractUserId(token);
-            }
-            if (userId != null
-                    && SecurityContextHolder.getContext().getAuthentication() == null
-            ) {
-                AppUserDetails appUserDetails = context.getBean(AppUserDetailsService.class).loadUserById(userId);
-
-                if (appUserDetails.isEnabled()) {
-
-                }
-
-                if (appUserDetails.isEnabled()
-                        && appUserDetails.isAccountNonLocked()
-                        && jwtService.validateToken(token, appUserDetails)) {
+                // Tokens issued before the role claim existed: reject, the user logs in again
+                if (authUser.role() == null) {
+                    logger.debug("JWT rejected: missing role claim");
+                } else {
                     UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(
-                            appUserDetails,
+                            authUser,
                             null,
-                            appUserDetails.getAuthorities()
+                            authUser.getAuthorities()
                     );
                     authenticationToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                     SecurityContextHolder.getContext().setAuthentication(authenticationToken);
                 }
+            } catch (JwtException | IllegalArgumentException e) {
+                logger.debug("JWT rejected: " + e.getMessage());
             }
-
-        } catch (JwtException | IllegalArgumentException | UsernameNotFoundException e) {
-            logger.debug("JWT rejected: " + e.getMessage());
         }
         filterChain.doFilter(request, response);
     }

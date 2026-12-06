@@ -13,11 +13,13 @@ import com.example.violationmanagementsystem.enums.StatusCode;
 import com.example.violationmanagementsystem.enums.UserRole;
 import com.example.violationmanagementsystem.exception.*;
 import com.example.violationmanagementsystem.repo.*;
-import com.example.violationmanagementsystem.security.AppUserDetails;
+import com.example.violationmanagementsystem.security.AuthUser;
 import jakarta.validation.constraints.Null;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -55,11 +57,13 @@ public class ViolationService {
     ManualViolationRepo manualViolationRepo;
 
     @Autowired
-    UserRepo userRepo;
+    UserService userService;
     @Autowired
     ViolationAssignmentHistoryRepo assignmentHistoryRepo;
 
-    public ViolationImageResponse storeImage(MultipartFile image, AppUserDetails userDetails) throws IOException {
+    public ViolationImageResponse storeImage(MultipartFile image, AuthUser userDetails) throws IOException {
+        // A write (uploads a file): check the account against the DB, not just the token
+        userService.requireActiveUser(userDetails);
         Source source = getSource(SourceCode.MANUAL);
         String key = storageService.createStagingKey(source.getCode());
         boolean exists = this.storageService.exists(key);
@@ -71,7 +75,7 @@ public class ViolationService {
     }
 
     @Transactional
-    public CreateViolationResponse createViolation(CreateViolationRequest request, AppUserDetails userDetails) {
+    public CreateViolationResponse createViolation(CreateViolationRequest request, AuthUser userDetails) {
         log.info("Request: {}", request);
         log.info("Inspector Notes: {}", request.inspectorNote());
         Region region = regionRepo.findById(request.regionId())
@@ -83,9 +87,10 @@ public class ViolationService {
         Status status = Status.from(StatusCode.NEW);
         // use code or change violation table fk to use code
         Source source = sourceRepo.findByCode(SourceCode.MANUAL.name())
-                .orElseThrow(() -> new InternalErrorException("manual source doesnt exists"));
+                .orElseThrow(() -> new InternalErrorException("manual source doesnt exists", ErrorCode.REFERENCE_DATA_MISSING));
 
-        User user = getUser(userDetails);
+        // A write: check the account against the DB, not just the token
+        User user = userService.requireActiveUser(userDetails);
 
         if (request.latitude() < 15.0 || request.latitude() > 33) {
             throw new BadRequestException("latitude out of KSA bounds");
@@ -135,39 +140,60 @@ public class ViolationService {
         return new CreateViolationResponse(true, saved.getId());
     }
 
-    private @NonNull User getUser(AppUserDetails userDetails) {
-        User user = userRepo.findUserByUsername(userDetails.getUsername())
-                .orElseThrow(() -> new UnauthorizedException("user doesnt exists"));
-        return user;
-    }
-
-    public List<GetViolationResponse> getViolations(AppUserDetails userDetails) {
+    /**
+     *
+     * @deprecated
+    public List<GetViolationResponse> getViolations(AuthUser userDetails) {
         User user = getUser(userDetails);
         String userRole = user.getRole().getCode();
 
         if (userRole.equals(UserRole.INSPECTOR.name())) {
             log.info("getViolations - Inspector branch ");
-            List<GetViolationResponse> response = manualViolationRepo.findByInspectorId(userDetails.getId()).stream().map(GetViolationResponse::from).toList();
+            List<GetViolationResponse> response = manualViolationRepo.findByInspectorId(userDetails.id()).stream().map(GetViolationResponse::from).toList();
             log.info("Current Inspector Id: {}", user.getId());
             response.forEach(v -> log.info("Violation Inspector id: {}", v.inspectorId()));
-            log.info("user={} id={} role={}", userDetails.getUsername(), userDetails.getId(), userRole);
+            log.info("user={} id={} role={}", userDetails.getUsername(), userDetails.id(), userRole);
             return response;
         }
         if (userRole.equals(UserRole.OPERATOR.name())) {
             log.info("getViolations - operator branch ");
-            return violationRepo.findByCurrentAssignmentOperatorId(userDetails.getId()).stream().map(GetViolationResponse::from).toList();
+            return violationRepo.findByCurrentAssignmentOperatorId(userDetails.id()).stream().map(
+                    GetViolationResponse::from
+            ).toList();
         }
 
         log.info("getViolations - default branch ");
         return violationRepo.findAll().stream().map(GetViolationResponse::from).toList();
     }
+     */
 
-    @Transactional
-    public Long claimViolations(AppUserDetails userDetails) {
-        return assignViolations(userDetails.getId());
+    public Page<GetViolationResponse> getViolationsPageV2(AuthUser userDetails, Pageable page) {
+        String userRole = userDetails.role();
+
+        if (userRole.equals(UserRole.INSPECTOR.name())) {
+            log.info("getViolationsV2 - Inspector branch");
+            log.info("Current Inspector Id: {}", userDetails.id());
+            return manualViolationRepo.findByInspectorId(userDetails.id(), page).map(GetViolationResponse::from);
+        }
+        if (userRole.equals(UserRole.OPERATOR.name())) {
+            log.info("getViolationsV2 - operator branch ");
+            return violationRepo.findByOperatorId(userDetails.id(), page).map(
+                    GetViolationResponse::from
+            );
+        }
+
+        log.info("getViolationsV2 - default branch ");
+        return violationRepo.findAll(page).map(GetViolationResponse::from);
     }
 
-    private Long assignViolations(Long operatorId) {
+    @Transactional
+    public Long claimViolations(AuthUser userDetails) {
+        // A write: check the account against the DB, not just the token
+        return assignViolations(userService.requireActiveUser(userDetails));
+    }
+
+    private Long assignViolations(User operator) {
+        Long operatorId = operator.getId();
         Instant newInstant = Instant.now();
         // Get Violations assigned to operator with status NEW
         List<Violation> violations = violationRepo.findByCurrentAssignmentOperatorIdAndStatusId(operatorId, Status.from(StatusCode.ASSIGNED).getId());
@@ -193,7 +219,7 @@ public class ViolationService {
         violation.setStatus(Status.from(StatusCode.ASSIGNED));
 
         Violation savedViolation = violationRepo.save(violation);
-        ViolationAssignmentHistory history = addNewAssignmentHistory(savedViolation, userRepo.findById(operatorId).orElseThrow(), newInstant, StatusCode.ASSIGNED);
+        ViolationAssignmentHistory history = addNewAssignmentHistory(savedViolation, operator, newInstant, StatusCode.ASSIGNED);
         savedViolation.setCurrentAssignment(history);
         Violation saved2Violation = violationRepo.save(savedViolation);
 
@@ -217,26 +243,25 @@ public class ViolationService {
         return saved2Violation.getId();
     }
 
-    public GetViolationResponse getViolation(AppUserDetails userDetails, Long violationId) {
+    public GetViolationResponse getViolation(AuthUser userDetails, Long violationId) {
         /**
          * NOTE: going with multiple queries for each case will make the result less
          * but going with one query will make the Exception more accurate
          * e.g. FORBIDDEN for violations existing but not `created by inspector` or `assigned to operator`
          */
-        User user = getUser(userDetails);
-        String userRole = user.getRole().getCode();
+        String userRole = userDetails.role();
 
         if (userRole.equals(UserRole.INSPECTOR.name())) {
             log.info("getViolations - Inspector branch ");
             log.info("violation ID: {}", violationId);
-            log.info("USERID: {}", userDetails.getId());
-            Violation violation = manualViolationRepo.findByIdAndInspectorId(violationId, userDetails.getId()).orElseThrow(() -> new NotFoundException("Violation Not Found", ErrorCode.VIOLATION_NOT_FOUND));
+            log.info("USERID: {}", userDetails.id());
+            Violation violation = manualViolationRepo.findByIdAndInspectorId(violationId, userDetails.id()).orElseThrow(() -> new NotFoundException("Violation Not Found", ErrorCode.VIOLATION_NOT_FOUND));
             GetViolationResponse response = GetViolationResponse.from(violation);
             return response;
         }
         if (userRole.equals(UserRole.OPERATOR.name())) {
             log.info("getViolations - operator branch ");
-            Violation violation = violationRepo.findByIdAndCurrentAssignmentOperatorId(violationId, userDetails.getId()).orElseThrow(() -> new NotFoundException("Violation Not Found", ErrorCode.VIOLATION_NOT_FOUND));
+            Violation violation = violationRepo.findByIdAndCurrentAssignmentOperatorId(violationId, userDetails.id()).orElseThrow(() -> new NotFoundException("Violation Not Found", ErrorCode.VIOLATION_NOT_FOUND));
             ;
             return GetViolationResponse.from(violation);
         }
@@ -253,19 +278,20 @@ public class ViolationService {
     }
 
     @Transactional
-    public Null decideViolation(Long id, AppUserDetails userDetails, boolean approved, DecideViolationRequest operatorNotes) {
+    public Null decideViolation(Long id, AuthUser userDetails, boolean approved, DecideViolationRequest operatorNotes) {
         // Setting Data
         Violation violation = getViolation(id);
-        User user = getUser(userDetails);
-        Role role = user.getRole();
+        // A write: check the account against the DB, not just the token
+        User user = userService.requireActiveUser(userDetails);
+        String roleCode = user.getRole().getCode();
         Instant instant = Instant.now();
 
         log.info("Violation: {}", violation);
 
         // Validations
 
-        if (!UserRole.OPERATOR.name().equals(role.getCode())) {
-            log.error("User Role: {}, Processing violation allowed only for: {}", role.getCode(), UserRole.OPERATOR.name());
+        if (!UserRole.OPERATOR.name().equals(roleCode)) {
+            log.error("User Role: {}, Processing violation allowed only for: {}", roleCode, UserRole.OPERATOR.name());
             throw new ForbiddenException("You don't have the privilege to process violations");
         }
         ViolationAssignmentHistory history = violation.getCurrentAssignment();
@@ -326,12 +352,12 @@ public class ViolationService {
 
     private Source getSource(SourceCode sourceCode) {
         return sourceRepo.findByCode(sourceCode.name()).
-                orElseThrow(() -> new InternalErrorException("error", ErrorCode.REFERENCE_DATA_MISSING));
+                orElseThrow(() -> new InternalErrorException("Reference data missing, " + sourceCode, ErrorCode.REFERENCE_DATA_MISSING));
     }
 
     private Status getStatus(StatusCode statusCode) {
         return statusRepo.findByCode(statusCode.name())
-                .orElseThrow(() -> new InternalErrorException("new status not found status not found", ErrorCode.REFERENCE_DATA_MISSING));
+                .orElseThrow(() -> new InternalErrorException("new status not found status not found, " + statusCode, ErrorCode.REFERENCE_DATA_MISSING));
     }
 
 

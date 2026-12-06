@@ -6,21 +6,19 @@ import com.example.violationmanagementsystem.dto.response.AddUserResponse;
 import com.example.violationmanagementsystem.dto.response.LoginResponse;
 import com.example.violationmanagementsystem.dto.response.UserResponse;
 import com.example.violationmanagementsystem.entity.User;
-import com.example.violationmanagementsystem.security.AppUserDetails;
+import com.example.violationmanagementsystem.security.AuthUser;
 import com.example.violationmanagementsystem.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 public class UserController {
@@ -42,9 +40,9 @@ public class UserController {
     @PostMapping("/users")
     @PreAuthorize("hasAnyRole('SYSTEM_ADMIN','ADMIN')")
     public AddUserResponse addUser(@Valid @RequestBody AddUserRequest userRequest,
-                                   @AuthenticationPrincipal AppUserDetails principal) {
-        User currentUser = userService.findByUsername(principal.getUsername())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Not authenticated"));
+                                   @AuthenticationPrincipal AuthUser principal) {
+        // A write: check the account against the DB (also gives the role level for the check)
+        User currentUser = userService.requireActiveUser(principal);
 
         return userService.addUser(userRequest, currentUser);
     }

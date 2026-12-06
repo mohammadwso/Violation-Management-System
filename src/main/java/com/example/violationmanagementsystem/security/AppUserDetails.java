@@ -41,6 +41,10 @@ public class AppUserDetails implements UserDetails {
         return user.getId();
     }
 
+    public String getRoleCode() {
+        return user.getRole() != null ? user.getRole().getCode() : null;
+    }
+
     @Override
     public boolean isAccountNonExpired() {
         return true; // TODO:

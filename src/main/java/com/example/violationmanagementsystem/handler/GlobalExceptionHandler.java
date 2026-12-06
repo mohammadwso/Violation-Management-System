@@ -45,12 +45,30 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problemDetail);
     }
 
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<Object> handleGlobarError(
+            MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        Map<String, String> errors = new LinkedHashMap<>();
+        ex.getBindingResult().getFieldErrors()
+                .forEach(fe -> errors.putIfAbsent(fe.getField(), fe.getDefaultMessage()));
+        HttpServletRequest servletRequest = ((ServletWebRequest) request).getRequest();
+
+        ProblemDetail problemDetail = buildProblemDetail(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                ex.getMessage(),
+                ErrorCode.VALIDATION_FAILED,
+                servletRequest,
+                errors
+        );
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problemDetail);
+    }
+
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<ProblemDetail> handleBadRequest(BadRequestException ex, HttpServletRequest req) {
         ProblemDetail problemDetail = buildProblemDetail(
                 HttpStatus.BAD_REQUEST,
                 ex.getMessage(),
-                ErrorCode.BAD_REQUEST,
+                ex.getErrorCode(),
                 req,
                 null
         );
@@ -62,7 +80,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problemDetail = buildProblemDetail(
                 HttpStatus.CONFLICT,
                 ex.getMessage(),
-                ErrorCode.DATA_CONFLICT,
+                ex.getErrorCode(),
                 req,
                 null
         );
@@ -71,7 +89,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(ForbiddenException.class)
     public ResponseEntity<ProblemDetail> handleForbidden(ForbiddenException ex, HttpServletRequest req) {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(buildProblemDetail(HttpStatus.FORBIDDEN, ex.getMessage(), ErrorCode.FORBIDDEN, req, null));
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+                buildProblemDetail(
+                        HttpStatus.FORBIDDEN,
+                        ex.getMessage(),
+                        ex.getErrorCode(),
+                        req,
+                        null
+                ));
     }
 
     @ExceptionHandler(NotFoundException.class)
@@ -87,6 +112,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                         )
                 );
     }
+
     @ExceptionHandler(InternalErrorException.class)
     public ResponseEntity<ProblemDetail> handleInternalError(InternalErrorException ex, HttpServletRequest request) {
         return ResponseEntity
@@ -100,6 +126,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                         )
                 );
     }
+
     @ExceptionHandler(UnauthorizedException.class)
     public ResponseEntity<ProblemDetail> handleUnAuthorized(UnauthorizedException ex, HttpServletRequest request) {
         return ResponseEntity

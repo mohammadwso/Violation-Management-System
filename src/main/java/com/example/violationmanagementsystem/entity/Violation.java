@@ -38,7 +38,7 @@ public abstract class Violation {
     @Column(name = "violation_date")
     private Date violationDate;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "violation_type_id")
     private ViolationType violationType;
 
@@ -63,6 +63,11 @@ public abstract class Violation {
     @UpdateTimestamp
     @Column(name = "updated_at")
     private Date updatedAt;
+
+    // Optimistic locking: a stale copy can't overwrite a newer change (changelog 036)
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
 
     @NonNull
     @OneToMany(mappedBy = "violation", cascade = {CascadeType.ALL})
