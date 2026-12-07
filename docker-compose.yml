@@ -57,6 +57,52 @@ services:
       mc ilm rule ls local/violations | grep -q staging/ ||
       mc ilm rule add --prefix staging/ --expire-days 1 local/violations
       "
+  vms-kafka:
+    image: apache/kafka:latest
+    container_name: vms-kafka
+    ports:
+      - "9092:9092"
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1" ]
+      interval: 5s
+      timeout: 10s
+      retries: 15
+      start_period: 15s
+  vms-rabbitmq:
+    image: rabbitmq:3-management
+    container_name: vms-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+    restart: unless-stopped
+  vms-kafka-ui:
+    container_name: vms-kafka-ui
+    image: provectuslabs/kafka-ui:latest
+    depends_on:
+      vms-kafka:
+        condition: service_healthy
+    ports:
+      - "9093:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: vms
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: vms-kafka:29092
+    volumes:
+      - ~/kui/config.yml:/etc/kafkaui/dynamic_config.yaml
+  vms-kafka-init:
+    image: apache/kafka:latest
+    depends_on:
+      vms-kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/sh","-c"]
+    command: |
+      "
+      kafka-topics --bootstrap-server vms-kafka:29092 --create --if-not-exists --topic violations --partitions 3 --replication-factor 1
+      echo 'Violations Topic created'
+      "
 
 #   app:
 #    build: .

@@ -1,0 +1,20 @@
+{
+  "users": [
+    { "name": "vms",                "password": "vms-rabbit-PWD!",   "tags": "administrator" },
+    { "name": "camera-service",     "password": "camera-PWD!",       "tags": "" }
+  ],
+  "vhosts": [{ "name": "/" }],
+  "permissions": [
+    { "user": "vms",                "vhost": "/", "configure": ".*",  "write": ".*", "read": ".*" },
+    { "user": "camera-service",     "vhost": "/", "configure": "",    "write": "^case-exchange$",   "read": "" }
+  ],
+  "exchanges": [
+    { "name": "case-exchange", "vhost": "/", "type": "direct", "durable": true, "auto_delete": false, "arguments": {} }
+  ],
+  "queues": [
+    { "name": "cases", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} }
+  ],
+  "bindings": [
+    { "source": "case-exchange", "vhost": "/", "destination": "cases", "destination_type": "queue", "routing_key": "vms-case", "arguments": {} }
+  ]
+}
