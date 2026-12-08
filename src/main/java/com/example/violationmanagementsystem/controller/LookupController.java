@@ -3,19 +3,19 @@ package com.example.violationmanagementsystem.controller;
 import com.example.violationmanagementsystem.entity.Region;
 import com.example.violationmanagementsystem.entity.ViolationType;
 import com.example.violationmanagementsystem.service.LookupService;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+@RequiredArgsConstructor
 @RequestMapping("/lookup")
 @RestController
 public class LookupController {
 
-    @Autowired
-    LookupService lookupService;
+    private final LookupService lookupService;
 
     @GetMapping("/regions")
     public List<Region> getRegions() {

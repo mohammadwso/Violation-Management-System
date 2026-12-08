@@ -9,7 +9,7 @@ import com.example.violationmanagementsystem.security.AuthUser;
 import com.example.violationmanagementsystem.security.Roles;
 import com.example.violationmanagementsystem.service.ViolationService;
 import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -22,12 +22,12 @@ import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
 
+@RequiredArgsConstructor
 @RestController
 @RequestMapping("/violations")
 public class ViolationsController {
 
-    @Autowired
-    ViolationService violationService;
+    private final ViolationService violationService;
 
     @PostMapping("/images")
     @PreAuthorize("hasRole('" + Roles.INSPECTOR + "')")

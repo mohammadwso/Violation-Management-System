@@ -1,20 +1,18 @@
 package com.example.violationmanagementsystem.service;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 
+@RequiredArgsConstructor
 @Slf4j
 @Service
 public class SchedulerService {
 
-    @Autowired
-    ViolationService violationService;
+    private final ViolationService violationService;
 
     @Scheduled(cron = "0 0 */6 * * *")
     private void releaseAssignedViolations() {

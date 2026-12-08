@@ -15,9 +15,9 @@ import com.example.violationmanagementsystem.exception.*;
 import com.example.violationmanagementsystem.repo.*;
 import com.example.violationmanagementsystem.security.AuthUser;
 import jakarta.validation.constraints.Null;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -31,35 +31,28 @@ import java.net.ConnectException;
 import java.time.Instant;
 import java.util.*;
 
+@RequiredArgsConstructor
 @Slf4j
 @Service
 public class ViolationService {
 
-    @Autowired
-    StorageService storageService;
+    private final StorageService storageService;
 
-    @Autowired
-    RegionRepo regionRepo;
+    private final RegionRepo regionRepo;
 
-    @Autowired
-    ViolationTypeRepo violationTypeRepo;
+    private final ViolationTypeRepo violationTypeRepo;
 
-    @Autowired
-    SourceRepo sourceRepo;
+    private final SourceRepo sourceRepo;
 
-    @Autowired
-    StatusRepo statusRepo;
+    private final StatusRepo statusRepo;
 
-    @Autowired
-    ViolationRepo violationRepo;
+    private final ViolationRepo violationRepo;
 
-    @Autowired
-    ManualViolationRepo manualViolationRepo;
+    private final ManualViolationRepo manualViolationRepo;
 
-    @Autowired
-    UserService userService;
-    @Autowired
-    ViolationAssignmentHistoryRepo assignmentHistoryRepo;
+    private final ViolationAssignmentHistoryRepo assignmentHistoryRepo;
+
+    private final UserService userService;
 
     public ViolationImageResponse storeImage(MultipartFile image, AuthUser userDetails) throws IOException {
         // A write (uploads a file): check the account against the DB, not just the token

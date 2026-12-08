@@ -16,7 +16,7 @@ import com.example.violationmanagementsystem.repo.UserRepo;
 import com.example.violationmanagementsystem.security.AppUserDetails;
 import com.example.violationmanagementsystem.security.AuthUser;
 import com.example.violationmanagementsystem.security.JWTService;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -30,20 +30,15 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-
+@RequiredArgsConstructor
 @Service
 public class UserService {
 
-    @Autowired
-    private UserRepo userRepo;
-    @Autowired
-    private RoleRepo roleRepo;
-    @Autowired
-    AuthenticationManager authenticationManager;
-    @Autowired
-    JWTService jwtService;
-    @Autowired
-    PasswordEncoder passwordEncoder;
+    private final UserRepo userRepo;
+    private final RoleRepo roleRepo;
+    private final AuthenticationManager authenticationManager;
+    private final JWTService jwtService;
+    private final PasswordEncoder passwordEncoder;
 
     public LoginResponse login(LoginRequest request) {
         Authentication authentication = authenticationManager.authenticate(

@@ -2,8 +2,8 @@ package com.example.violationmanagementsystem.service;
 
 import com.example.violationmanagementsystem.config.StorageProperties;
 import com.example.violationmanagementsystem.enums.SourceCode;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import software.amazon.awssdk.core.sync.RequestBody;
@@ -14,15 +14,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.UUID;
 
+@RequiredArgsConstructor
 @Slf4j
 @Service
 public class S3StorageService implements StorageService {
 
-    @Autowired
-    S3Client s3Client;
+    private final S3Client s3Client;
 
-    @Autowired
-    StorageProperties storageProperties;
+    private final StorageProperties storageProperties;
 
     @Override
     public String createStagingKey(String sourceCode) {
