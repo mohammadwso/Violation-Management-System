@@ -1,5 +1,6 @@
 package com.example.violationmanagementsystem.entity;
 
+import com.example.violationmanagementsystem.dto.common.LocalizedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -9,7 +10,7 @@ import lombok.Data;
 @Data
 @Entity
 @Table(name = "ref_source")
-public class Source {
+public class Source implements LocalizedEntity {
     @Id
     @Column(name = "id", nullable = false, unique = true)
     private Long id;

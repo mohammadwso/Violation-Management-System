@@ -1,5 +1,6 @@
 package com.example.violationmanagementsystem.entity;
 
+import com.example.violationmanagementsystem.dto.common.LocalizedEntity;
 import com.example.violationmanagementsystem.enums.StatusCode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -10,7 +11,7 @@ import lombok.Data;
 @Data
 @Entity
 @Table(name = "ref_status")
-public class Status {
+public class Status implements LocalizedEntity {
     @Id
     @Column(name = "id", nullable = false, unique = true)
     private Long id;
