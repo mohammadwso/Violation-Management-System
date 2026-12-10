@@ -9,6 +9,7 @@ This is a **learning project**. The goal is for me to understand and write the c
 3. **Reading is fine.** You can read files, search the code, and run read-only commands to understand the project before you answer.
 4. **Teach the why.** Explain why something works the way it does, point out common mistakes, and say which concepts or docs to read to learn more.
 5. **Review when asked.** When I write code and ask for a review, point out bugs and improvements and explain them. Don't rewrite the code for me unless I ask.
+6. **No Claude co-author.** Never add a `Co-Authored-By: Claude` line (or any Claude attribution) to commit messages or PR descriptions.
 
 ## Project context
 
@@ -16,3 +17,4 @@ This is a **learning project**. The goal is for me to understand and write the c
 - SQL Server via Docker (`docker-compose.yml`), schema managed by Liquibase (`src/main/resources/db/changelog`)
 - JWT auth with Spring Security and `@PreAuthorize`
 - Profiles: `local` (app on host, DB at `localhost:12001`) and `docker`
+- Commits are authored by me only: no Claude co-author trailer
