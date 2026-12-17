@@ -67,6 +67,7 @@ public class S3StorageService implements StorageService {
         }
     }
 
+    // todo: take the imageKey as imageRef (bucket + key)
     @Override
     public String promote(String imageKey) {
         String finalKey = imageKey.replace("staging", "violations");

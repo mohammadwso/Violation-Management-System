@@ -10,24 +10,26 @@ import java.io.InputStream;
 @Service
 public interface StorageService {
 
-    public String createStagingKey(String sourceCode);
-    public String createViolationsKey(String sourceCode);
+//    public record ImageRef(String bucket, String key)
+
+    String createStagingKey(String sourceCode);
+    String createViolationsKey(String sourceCode);
 
     // setting
-    public String upload(String imageKey, MultipartFile image, Long size, String contentType) throws IOException;
+    String upload(String imageKey, MultipartFile image, Long size, String contentType) throws IOException;
 
-    public boolean exists(String imageKey);
+    boolean exists(String imageKey);
 
     // Updating
-    public String promote(String imageKey);
+    String promote(String imageKey);
 
     // Getting
-    public InputStream download(String imageKey);
+    InputStream download(String imageKey);
 
-    public boolean delete(String imageKey);
+    boolean delete(String imageKey);
 
-    public boolean isStagingKey(String imageKey);
+    boolean isStagingKey(String imageKey);
 
-    public boolean isSameSourceKey(String imageKey, SourceCode sourceCode);
+    boolean isSameSourceKey(String imageKey, SourceCode sourceCode);
 
 }

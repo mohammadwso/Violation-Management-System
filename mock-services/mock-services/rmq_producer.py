@@ -15,12 +15,12 @@ channel = conn.channel()
 channel.queue_declare(queue=QUEUE, durable=True)
 
 while True:
-    v = random_violation()
+    v = random_violation("CCTV")
     channel.basic_publish(
         exchange="",
         routing_key=QUEUE,
         body=json.dumps(v),
-        properties=pika.BasicProperties(content_type="application/json", delivery_mode=2),
+        properties=pika.BasicProperties(content_type="application/json", delivery_mode=2, message_id=v["eventId"]),
     )
-    print(f"[rmq] sent {v['id']} {v['type']} -> {QUEUE}", flush=True)
+    print(f"[rmq] sent {v['eventId']} {v['violationType']} -> {QUEUE}", flush=True)
     time.sleep(INTERVAL)

@@ -1,5 +1,6 @@
 package com.example.violationmanagementsystem.service;
 
+import com.example.violationmanagementsystem.dto.internal.ViolationDraft;
 import com.example.violationmanagementsystem.dto.request.CreateViolationRequest;
 import com.example.violationmanagementsystem.dto.request.DecideViolationRequest;
 import com.example.violationmanagementsystem.dto.response.CreateViolationResponse;
@@ -78,6 +79,8 @@ public class ViolationService {
     public CreateViolationResponse createViolation(CreateViolationRequest request, AuthUser userDetails) {
         log.info("Request: {}", request);
         log.info("Inspector Notes: {}", request.inspectorNote());
+
+        // ENUMS
         Region region = regionRepo.findById(request.regionId())
                 .filter(Region::isActive)
                 .orElseThrow(() -> new BadRequestException("region doesn't exist"));
@@ -91,6 +94,8 @@ public class ViolationService {
 
         // A write: check the account against the DB, not just the token
         User user = userService.requireActiveUser(userDetails);
+
+        // VIOLATION DATA CHECKING
 
         if (request.latitude() < 15.0 || request.latitude() > 33) {
             throw new BadRequestException("latitude out of KSA bounds");
@@ -140,31 +145,37 @@ public class ViolationService {
         return new CreateViolationResponse(true, saved.getId());
     }
 
+    @Transactional
+    public <T extends Violation> T create(ViolationDraft draft, T entity) {
+        log.info("Violation Service Received draft: {}", draft);
+        log.info("Violation Service Received entity: {}", entity);
+        return entity;
+    }
+
     /**
      *
-     * @deprecated
-    public List<GetViolationResponse> getViolations(AuthUser userDetails) {
-        User user = getUser(userDetails);
-        String userRole = user.getRole().getCode();
-
-        if (userRole.equals(UserRole.INSPECTOR.name())) {
-            log.info("getViolations - Inspector branch ");
-            List<GetViolationResponse> response = manualViolationRepo.findByInspectorId(userDetails.id()).stream().map(GetViolationResponse::from).toList();
-            log.info("Current Inspector Id: {}", user.getId());
-            response.forEach(v -> log.info("Violation Inspector id: {}", v.inspectorId()));
-            log.info("user={} id={} role={}", userDetails.getUsername(), userDetails.id(), userRole);
-            return response;
-        }
-        if (userRole.equals(UserRole.OPERATOR.name())) {
-            log.info("getViolations - operator branch ");
-            return violationRepo.findByCurrentAssignmentOperatorId(userDetails.id()).stream().map(
-                    GetViolationResponse::from
-            ).toList();
-        }
-
-        log.info("getViolations - default branch ");
-        return violationRepo.findAll().stream().map(GetViolationResponse::from).toList();
-    }
+     * @deprecated public List<GetViolationResponse> getViolations(AuthUser userDetails) {
+     * User user = getUser(userDetails);
+     * String userRole = user.getRole().getCode();
+     * <p>
+     * if (userRole.equals(UserRole.INSPECTOR.name())) {
+     * log.info("getViolations - Inspector branch ");
+     * List<GetViolationResponse> response = manualViolationRepo.findByInspectorId(userDetails.id()).stream().map(GetViolationResponse::from).toList();
+     * log.info("Current Inspector Id: {}", user.getId());
+     * response.forEach(v -> log.info("Violation Inspector id: {}", v.inspectorId()));
+     * log.info("user={} id={} role={}", userDetails.getUsername(), userDetails.id(), userRole);
+     * return response;
+     * }
+     * if (userRole.equals(UserRole.OPERATOR.name())) {
+     * log.info("getViolations - operator branch ");
+     * return violationRepo.findByCurrentAssignmentOperatorId(userDetails.id()).stream().map(
+     * GetViolationResponse::from
+     * ).toList();
+     * }
+     * <p>
+     * log.info("getViolations - default branch ");
+     * return violationRepo.findAll().stream().map(GetViolationResponse::from).toList();
+     * }
      */
 
     public Page<GetViolationResponse> getViolationsPageV2(AuthUser userDetails, Pageable page) {

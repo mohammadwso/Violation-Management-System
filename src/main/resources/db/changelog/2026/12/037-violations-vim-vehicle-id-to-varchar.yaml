@@ -1,0 +1,49 @@
+databaseChangeLog:
+  - changeSet:
+      id: 037-violations-vim-vehicle-id-to-varchar
+      author: mohammadwso
+      preConditions:
+        - onFail: MARK_RAN
+        - sqlCheck:
+            expectedResult: 1
+            sql: >
+              SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+              WHERE TABLE_NAME = 'violations_vim' AND COLUMN_NAME = 'vehicle_id' AND DATA_TYPE = 'bigint'
+      changes:
+        # VIM sends plate-style vehicle ids (strings), so BIGINT no longer fits.
+        # SQL Server can't ALTER a column that an index depends on, so drop and recreate the index.
+        - dropIndex:
+            tableName: violations_vim
+            indexName: idx_violations_vim_vehicle
+        - modifyDataType:
+            tableName: violations_vim
+            columnName: vehicle_id
+            newDataType: VARCHAR(100)
+        # MSSQL ALTER COLUMN drops NOT NULL unless restated
+        - addNotNullConstraint:
+            tableName: violations_vim
+            columnName: vehicle_id
+            columnDataType: VARCHAR(100)
+        - createIndex:
+            tableName: violations_vim
+            indexName: idx_violations_vim_vehicle
+            columns:
+              - column: { name: vehicle_id }
+      rollback:
+        # Only works while every vehicle_id is still numeric
+        - dropIndex:
+            tableName: violations_vim
+            indexName: idx_violations_vim_vehicle
+        - modifyDataType:
+            tableName: violations_vim
+            columnName: vehicle_id
+            newDataType: BIGINT
+        - addNotNullConstraint:
+            tableName: violations_vim
+            columnName: vehicle_id
+            columnDataType: BIGINT
+        - createIndex:
+            tableName: violations_vim
+            indexName: idx_violations_vim_vehicle
+            columns:
+              - column: { name: vehicle_id }
