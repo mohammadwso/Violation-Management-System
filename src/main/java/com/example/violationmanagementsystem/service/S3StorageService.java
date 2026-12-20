@@ -25,13 +25,13 @@ public class S3StorageService implements StorageService {
     StorageProperties storageProperties;
 
     @Override
-    public String createStagingKey(String sourceCode) {
-        return storageProperties.stagingKey() + '/' + sourceCode.toLowerCase() + "/" + UUID.randomUUID();
+    public String createStagingKey(SourceCode sourceCode) {
+        return storageProperties.stagingKey() + '/' + sourceCode.name().toLowerCase() + "/" + UUID.randomUUID();
     }
 
     @Override
-    public String createViolationsKey(String sourceCode) {
-        return storageProperties.violationsKey() + '/' + sourceCode.toLowerCase() + "/" + UUID.randomUUID();
+    public String createViolationsKey(SourceCode sourceCode) {
+        return storageProperties.violationsKey() + '/' + sourceCode.name().toLowerCase() + "/" + UUID.randomUUID();
     }
 
     @Override
@@ -67,10 +67,9 @@ public class S3StorageService implements StorageService {
         }
     }
 
-    // todo: take the imageKey as imageRef (bucket + key)
     @Override
-    public String promote(String imageKey) {
-        String finalKey = imageKey.replace("staging", "violations");
+    public String promote(String imageKey, SourceCode sourceCode) {
+        String finalKey = this.createViolationsKey(sourceCode);
         log.info("promoting Image: {} ...", imageKey);
         CopyObjectResponse response = s3Client.copyObject(CopyObjectRequest.builder()
                 .sourceBucket(storageProperties.bucket())

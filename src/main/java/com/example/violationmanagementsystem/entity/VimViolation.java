@@ -11,10 +11,14 @@ import lombok.*;
 @Setter
 @RequiredArgsConstructor
 @Table(name = "violations_vim")
-public class VimViolation extends Violation{
+public class VimViolation extends Violation {
 
     @NotNull
     @Column(name = "vehicle_id", nullable = false)
     private String vehicleId;
+
+    @NotNull
+    @Column(name = "event_id", nullable = false)
+    private String eventId;
 
 }

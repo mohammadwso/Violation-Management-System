@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="038-violations-vim-event-id-column" author="mohammadwso">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <columnExists tableName="violations_vim" columnName="event_id"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="violations_vim">
+            <column name="event_id" type="VARCHAR(50)"><constraints nullable="false"></constraints></column>
+        </addColumn>
+        <createIndex tableName="violations_vim" indexName="ux_violations_vim_event_id" unique="true">
+            <column name="event_id"/>
+        </createIndex>
+        <rollback>
+            <dropIndex tableName="violations_vim" indexName="ux_violations_vim_event_id"/>
+            <dropColumn tableName="violations_vim" columnName="event_id"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

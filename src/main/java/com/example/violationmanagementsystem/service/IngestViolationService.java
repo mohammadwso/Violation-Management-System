@@ -7,6 +7,7 @@ import com.example.violationmanagementsystem.factory.CctvViolationFactory;
 import com.example.violationmanagementsystem.factory.ManualViolationFactory;
 import com.example.violationmanagementsystem.factory.VimViolationFactory;
 import com.example.violationmanagementsystem.factory.ViolationFactory;
+import com.example.violationmanagementsystem.repo.VimViolationRepo;
 import com.example.violationmanagementsystem.utils.MessageValidator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,12 +19,14 @@ import org.springframework.stereotype.Service;
 @Service
 public class IngestViolationService {
 
+
     private final ViolationService violationService;
     private final MessageValidator messageValidator;
+
     /**
-    private final VimViolationFactory vimViolationFactory;
-    private final CctvViolationFactory cctvViolationFactory;
-    private final ManualViolationFactory manualViolationFactory;
+     * private final VimViolationFactory vimViolationFactory;
+     * private final CctvViolationFactory cctvViolationFactory;
+     * private final ManualViolationFactory manualViolationFactory;
      */
 
     public <M extends ViolationMessage, E extends Violation> void ingest(
@@ -31,6 +34,10 @@ public class IngestViolationService {
             ViolationFactory<M, E> factory
     ) {
         messageValidator.validate(message);
+        if (factory.alreadyIngested(message)) {
+            log.info("Duplicate event {}, skipping.", message.eventId());
+            return;
+        }
         violationService.create(factory.toDraft(message), factory.newEntity(message));
     }
 

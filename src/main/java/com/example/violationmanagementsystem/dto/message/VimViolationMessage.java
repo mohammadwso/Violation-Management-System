@@ -8,8 +8,8 @@ public record VimViolationMessage(
         @NotBlank @Pattern(regexp = "VIM", message = "must be VIM") String source,
         @NotBlank String plateNumber,
         @NotBlank String violationType,
-        @NotNull @DecimalMin("-90") @DecimalMax("90") Double latitude,
-        @NotNull @DecimalMin("-180") @DecimalMax("180") Double longitude,
+        @NotNull @DecimalMin("-90") @DecimalMax("90") Float latitude,
+        @NotNull @DecimalMin("-180") @DecimalMax("180") Float longitude,
         @NotBlank String violationDate,
         @NotBlank @Pattern(
                 regexp = "^[A-Z]{2}-\\d{2}-[A-Z]+-\\d+$",

@@ -14,4 +14,6 @@ public interface ViolationFactory<M extends ViolationMessage, E extends Violatio
     ViolationDraft toDraft(M violationMessage);
 
     E newEntity(M violationMessage);
+
+    boolean alreadyIngested(M violationMessage);
 }

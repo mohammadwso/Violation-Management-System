@@ -73,3 +73,5 @@ databaseChangeLog:
       file: db/changelog/2026/12/036-add-violations-version-column.yaml
   - include:
       file: db/changelog/2026/12/037-violations-vim-vehicle-id-to-varchar.yaml
+  - include:
+      file: db/changelog/2026/12/038-violations-vim-event-id-column.xml

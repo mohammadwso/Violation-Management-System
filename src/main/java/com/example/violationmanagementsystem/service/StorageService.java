@@ -10,10 +10,8 @@ import java.io.InputStream;
 @Service
 public interface StorageService {
 
-//    public record ImageRef(String bucket, String key)
-
-    String createStagingKey(String sourceCode);
-    String createViolationsKey(String sourceCode);
+    String createStagingKey(SourceCode sourceCode);
+    String createViolationsKey(SourceCode sourceCode);
 
     // setting
     String upload(String imageKey, MultipartFile image, Long size, String contentType) throws IOException;
@@ -21,7 +19,7 @@ public interface StorageService {
     boolean exists(String imageKey);
 
     // Updating
-    String promote(String imageKey);
+    String promote(String imageKey, SourceCode sourceCode);
 
     // Getting
     InputStream download(String imageKey);

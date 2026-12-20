@@ -66,7 +66,7 @@ public class ViolationService {
         // A write (uploads a file): check the account against the DB, not just the token
         userService.requireActiveUser(userDetails);
         Source source = getSource(SourceCode.MANUAL);
-        String key = storageService.createStagingKey(source.getCode());
+        String key = storageService.createStagingKey(source.toSourceCode());
         boolean exists = this.storageService.exists(key);
         if (exists) {
             throw new ConflictException("image already exists");
@@ -137,7 +137,7 @@ public class ViolationService {
             violation.addNote(violationNote);
         }
 
-        String finalKey = storageService.promote(stagingKey);
+        String finalKey = storageService.promote(stagingKey, source.toSourceCode());
         registerImageCleanup(stagingKey, finalKey);
         violation.setViolationImageKey(finalKey);
         ManualViolation saved = manualViolationRepo.save(violation);
@@ -147,9 +147,85 @@ public class ViolationService {
 
     @Transactional
     public <T extends Violation> T create(ViolationDraft draft, T entity) {
-        log.info("Violation Service Received draft: {}", draft);
-        log.info("Violation Service Received entity: {}", entity);
+
+        if (draft.latitude() < 15.0 || draft.latitude() > 33) {
+            throw new BadRequestException("latitude out of KSA bounds");
+        }
+        if (draft.longitude() < 33.0 || draft.longitude() > 57) {
+            throw new BadRequestException("longitude out of KSA bounds");
+        }
+
+        // ENUMS
+        Region region = regionRepo.findByCode(draft.regionCode())
+                .filter(Region::isActive)
+                .orElseThrow(() -> new InternalErrorException("region doesn't exist"));
+
+        ViolationType violationType = violationTypeRepo.findByCode((draft.violationTypeCode()))
+                .filter(ViolationType::isActive)
+                .orElseThrow(() -> new InternalErrorException("violation type doesn't exist or is inactive"));
+        Status status = Status.from(StatusCode.NEW);
+
+        Source source = sourceRepo.findByCode(draft.source().name())
+                .orElseThrow(() -> new InternalErrorException("Source doesnt exists: " + draft.source().name(), ErrorCode.REFERENCE_DATA_MISSING));
+
+
+        // User user = userService.requireActiveUser(userDetails); move this to the factory or an if statement
+
+        // VIOLATION DATA CHECKING
+        if (!storageService.exists(draft.stagedImageKey())) {
+            throw new BadRequestException(String.format(
+                    "The image provided does not exist, image: %s,",
+                    draft.stagedImageKey()
+            ));
+        }
+
+        if (!storageService.isStagingKey(draft.stagedImageKey())) {
+            throw new BadRequestException(String.format(
+                    "The image provided is not valid, image: %s,",
+                    draft.stagedImageKey()
+            ));
+        }
+
+        if (!storageService.isSameSourceKey(draft.stagedImageKey(), draft.source())) {
+            throw new BadRequestException(String.format(
+                    "The image provided does not match the source, image key: %s, key %s",
+                    draft.stagedImageKey(),
+                    draft.source().name()
+            ));
+        }
+
+        String finalKey = storageService.promote(draft.stagedImageKey(), draft.source());
+
+        entity = applyDraft(entity, draft, region, status, source, violationType, finalKey);
+        registerImageCleanup(draft.stagedImageKey(), finalKey);
+        violationRepo.save(entity);
+
         return entity;
+    }
+
+    private <T extends Violation> T applyDraft(
+            T violation,
+            ViolationDraft violationDraft,
+            Region region,
+            Status status,
+            Source source,
+            ViolationType violationType,
+            String finalImageKey
+    ) {
+
+        violation.setViolationDate(violationDraft.violationDate());
+        violation.setLatitude(violationDraft.latitude());
+        violation.setLongitude(violationDraft.longitude());
+        violation.setPlateNumber(violationDraft.plateNumber());
+        violation.setViolatorId(violationDraft.violatorId());
+
+        violation.setStatus(status);
+        violation.setRegion(region);
+        violation.setViolationType(violationType);
+        violation.setSource(source);
+        violation.setViolationImageKey(finalImageKey);
+
+        return violation;
     }
 
     /**

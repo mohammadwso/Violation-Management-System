@@ -7,8 +7,8 @@ import java.util.Date;
 
 @Builder
 public record ViolationDraft(
-        Double latitude,
-        Double longitude,
+        Float latitude,
+        Float longitude,
         String plateNumber,
         String violatorId,
         Date violationDate,

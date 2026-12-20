@@ -1,4 +1,4 @@
 package com.example.violationmanagementsystem.dto.message;
 
-public record CctvViolationMessage() implements ViolationMessage {
+public record CctvViolationMessage(String eventId) implements ViolationMessage {
 }

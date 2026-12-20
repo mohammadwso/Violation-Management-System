@@ -9,4 +9,6 @@ import java.util.Optional;
 
 @Repository
 public interface RegionRepo extends JpaRepository<Region, Long> {
+
+    Optional<Region> findByCode(String code);
 }
